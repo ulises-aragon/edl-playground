@@ -2502,14 +2502,14 @@ dependencies = [
 
 [[package]]
 name = "edl-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "glam",
 ]
 
 [[package]]
 name = "edl-playground"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "bevy",
  "bevy_egui",
