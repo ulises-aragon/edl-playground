@@ -1,5 +1,8 @@
 # EDL Playground
 
+[![CI](https://github.com/ulises-aragon/edl-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/ulises-aragon/edl-playground/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/ulises-aragon/edl-playground)](https://github.com/ulises-aragon/edl-playground/releases/latest)
+
 An interactive 2D simulation of planetary **entry, descent and landing (EDL)**, built in Rust with
 [Bevy](https://bevyengine.org) and [egui](https://github.com/emilk/egui).
 
@@ -12,9 +15,22 @@ happening.
 During InspiraSTEM 2026 I had such a great time! Now that I'm learning Rust and Bevy I'm going back to the notebooks I used during those days
 to create something out of it.
 
-![Earth, just after the parachute opened](docs/parachute-earth.png)
+![A capsule enters Earth's atmosphere, opens its parachute, drops its heat shield and lowers itself to the ground on its engines](docs/descent.gif)
 
-## Running it
+## Download
+
+Prebuilt builds are on the [Releases page](https://github.com/ulises-aragon/edl-playground/releases/latest). Each one is a
+single program, with nothing else to install next to it.
+
+- **Windows**: download the `.zip`, extract it and run `edl-playground.exe`. The app isn't signed, so SmartScreen may
+  warn you the first time: choose *More info*, then *Run anyway*.
+- **macOS** (Apple Silicon): download the `macos-arm64` `.tar.gz`, extract it and run `./edl-playground`. The app isn't
+  signed, so the first time right-click it and choose *Open*, or run `xattr -d com.apple.quarantine edl-playground`.
+- **Linux**: download the `linux-x86_64` `.tar.gz`, extract it and run `./edl-playground`. It needs X11's keyboard
+  library (`sudo dnf install libxkbcommon-x11` on Fedora, `libxkbcommon-x11-0` on Debian/Ubuntu) and working graphics
+  drivers.
+
+## Running from source
 
 ```sh
 cargo run --release -p edl-playground
@@ -25,6 +41,8 @@ On Linux the window needs X11's keyboard library. On Fedora: `sudo dnf install l
 development files and run with `--features wayland`.
 
 ### Controls
+
+![The whole window on Earth, just after the parachute opened: settings on the left, telemetry, limits and the decision sheet on the right, the timeline and plots below](docs/parachute-earth.png)
 
 | | |
 |---|---|
@@ -38,6 +56,8 @@ development files and run with `--features wayland`.
 
 Every change re-simulates all five vehicles instantly (a flight takes a few milliseconds), so the
 decision sheet always reflects the current settings.
+
+![Dragging the vehicle's sliders: the limits and the decision sheet update as each slider moves](docs/resimulate.gif)
 
 ## Layout
 
@@ -64,6 +84,14 @@ crates/
 ```
 
 ## The physics
+
+### Five planets
+
+| Earth | Kepler-452b | Titan | Venus | Mars (Olympus Mons) |
+|---|---|---|---|---|
+| ![Entry over Earth](docs/planets/earth.png) | ![Entry over Kepler-452b](docs/planets/kepler-452b.png) | ![Entry over Titan](docs/planets/titan.png) | ![Entry over Venus](docs/planets/venus.png) | ![Entry over Mars](docs/planets/mars.png) |
+
+Each one has its own gravity, atmosphere and entry speed; the left panel shows the values in use.
 
 ### There are two modes
 
@@ -106,6 +134,12 @@ These are in one place each, as named constants:
 Because the physics differs, the winners differ too. With the default settings only Earth has a
 winner (Atlas) in the full model, while the workshop model finds one on every planet. The
 decision sheet shows both scores side by side; explaining the gap is a good discussion topic.
+
+| Atlas lands on Kepler-452b at 0.75 m/s | Huygens' engines can't stop its fall on Earth |
+|---|---|
+| ![Atlas lowers itself on its engines and touches down gently](docs/touchdown.gif) | ![Huygens fires its engines but hits the ground at 118 m/s](docs/crash.gif) |
+
+![Huygens under its parachute over Titan, where the decision sheet picks it as the lightest vehicle passing the workshop's checks](docs/parachute-titan.png)
 
 ## Development
 
