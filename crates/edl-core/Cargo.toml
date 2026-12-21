@@ -1,0 +1,12 @@
+[package]
+name = "edl-core"
+description = "Entry, descent and landing physics: planets, vehicles and flight simulation."
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+glam = "0.33"

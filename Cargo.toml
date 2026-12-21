@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/edl-core", "crates/edl-playground"]
+
+[workspace.package]
+edition = "2024"
+authors = ["Ulises Aragon"]
+version = "0.0.1"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ulises-aragon/edl-playground"
+
+[workspace.dependencies]
+edl-core = { path = "crates/edl-core" }
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1
