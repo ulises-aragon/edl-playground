@@ -2,6 +2,9 @@
 //!
 //! Made as a learning exercise for Bevy and Rust.
 
+// Release builds on Windows open without a console window next to the app.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod camera;
 mod mission;
 mod playback;
