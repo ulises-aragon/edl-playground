@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod camera;
+mod menu;
 mod mission;
 mod playback;
 mod scene;
@@ -25,6 +26,14 @@ enum Step {
     Draw,
 }
 
+/// Bevy states.
+#[derive(States, Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum AppState {
+    #[default]
+    MainMenu,
+    Simulation,
+}
+
 fn main() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -34,12 +43,14 @@ fn main() {
     .add_plugins(EguiPlugin::default())
     .configure_sets(Update, (Step::Simulate, Step::Playback, Step::Camera, Step::Draw).chain())
     .add_plugins((
+        menu::MainMenuPlugin,
         mission::MissionPlugin,
         playback::PlaybackPlugin,
         camera::CameraPlugin,
         scene::ScenePlugin,
         ui::UiPlugin,
-    ));
+    ))
+    .init_state::<AppState>();
 
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugins(screenshot::ScreenshotPlugin);

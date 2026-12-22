@@ -4,8 +4,8 @@ use bevy::prelude::*;
 use bevy_egui::input::egui_wants_any_keyboard_input;
 use edl_core::flight::Sample;
 
-use crate::Step;
 use crate::mission::Results;
+use crate::{AppState, Step};
 
 pub struct PlaybackPlugin;
 
@@ -14,7 +14,11 @@ impl Plugin for PlaybackPlugin {
         let first = app.world().resource::<Results>().flight.samples[0];
         app.insert_resource(Playback::default()).insert_resource(Now(first)).add_systems(
             Update,
-            (toggle_with_space.run_if(not(egui_wants_any_keyboard_input)), advance, sample_now)
+            (
+                toggle_with_space.run_if(not(egui_wants_any_keyboard_input)).run_if(in_state(AppState::Simulation)),
+                advance,
+                sample_now,
+            )
                 .chain()
                 .in_set(Step::Playback),
         );
@@ -34,7 +38,7 @@ pub struct Playback {
 
 impl Default for Playback {
     fn default() -> Self {
-        Self { time: 0.0, playing: true, speed: 10.0 }
+        Self { time: 0.0, playing: false, speed: 10.0 }
     }
 }
 

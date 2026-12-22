@@ -15,9 +15,9 @@ use bevy_egui::input::egui_wants_any_pointer_input;
 use bevy_egui::{EguiGlobalSettings, PrimaryEguiContext};
 use edl_core::DVec2;
 
-use crate::Step;
 use crate::mission::Results;
 use crate::playback::Now;
+use crate::{AppState, Step};
 
 pub struct CameraPlugin;
 
@@ -29,7 +29,11 @@ impl Plugin for CameraPlugin {
             .add_systems(Startup, spawn_cameras)
             .add_systems(
                 Update,
-                (zoom_with_wheel.run_if(not(egui_wants_any_pointer_input)), frame_view, apply_to_camera)
+                (
+                    zoom_with_wheel.run_if(not(egui_wants_any_pointer_input)).run_if(in_state(AppState::Simulation)),
+                    frame_view,
+                    apply_to_camera,
+                )
                     .chain()
                     .in_set(Step::Camera),
             );

@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use bevy_egui::egui::{self, LayerId, Ui, UiBuilder};
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass};
 
+use crate::AppState;
 use crate::camera::{ScreenArea, View};
 use crate::mission::{Results, Setup};
 use crate::playback::{Now, Playback};
@@ -19,7 +20,7 @@ pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(EguiPrimaryContextPass, draw);
+        app.add_systems(EguiPrimaryContextPass, draw.run_if(in_state(AppState::Simulation)));
     }
 }
 
