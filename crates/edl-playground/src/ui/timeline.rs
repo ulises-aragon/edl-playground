@@ -1,11 +1,13 @@
 //! Bottom panel: playback controls, event shortcuts and telemetry plots.
 
+use bevy::state::state::NextState;
 use bevy_egui::egui::{self, Color32, Ui};
 use edl_core::flight::Sample;
 use edl_core::limits::Limits;
 use egui_plot::{HLine, Legend, Line, Plot, PlotPoints, Points, VLine};
 
 use super::format::clock;
+use crate::AppState;
 use crate::camera::{View, ViewMode};
 use crate::mission::Results;
 use crate::playback::{Now, Playback, SPEEDS};
@@ -94,8 +96,8 @@ impl Spec {
     }
 }
 
-pub fn show(ui: &mut Ui, results: &Results, now: &Now, playback: &mut Playback, view: &mut View, plot: &mut PlotKind) {
-    controls(ui, results, playback, view);
+pub fn show(ui: &mut Ui, results: &Results, now: &Now, playback: &mut Playback, view: &mut View, plot: &mut PlotKind, next_state: &mut NextState<AppState>) {
+    controls(ui, results, playback, view, next_state);
     events(ui, results, playback);
     ui.horizontal_wrapped(|ui| {
         for kind in PlotKind::ALL {
@@ -105,9 +107,12 @@ pub fn show(ui: &mut Ui, results: &Results, now: &Now, playback: &mut Playback, 
     chart(ui, results, now, *plot);
 }
 
-fn controls(ui: &mut Ui, results: &Results, playback: &mut Playback, view: &mut View) {
+fn controls(ui: &mut Ui, results: &Results, playback: &mut Playback, view: &mut View, next_state: &mut NextState<AppState>) {
     let duration = results.flight.duration();
     ui.horizontal(|ui| {
+        if ui.button("Exit simulation").on_hover_text("Back to menu").clicked() {
+            next_state.set(AppState::MainMenu);
+        }
         if ui.button("⏮").on_hover_text("Back to the entry interface").clicked() {
             playback.time = 0.0;
             playback.playing = true;

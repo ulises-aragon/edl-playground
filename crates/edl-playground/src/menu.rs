@@ -1,6 +1,7 @@
 //! Main menu cinematic and interface.
 use bevy::prelude::*;
 use bevy_egui::egui::{Align2, Area, Button, Color32, Frame, LayerId, RichText, Ui, UiBuilder};
+use bevy_egui::input::egui_wants_any_keyboard_input;
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass};
 
 use crate::camera::{ScreenArea, View, ViewMode};
@@ -15,7 +16,17 @@ impl Plugin for MainMenuPlugin {
         app.add_systems(EguiPrimaryContextPass, draw_menu.run_if(in_state(AppState::MainMenu)))
             .add_systems(OnEnter(AppState::MainMenu), menu_cinematic_enter)
             .add_systems(OnExit(AppState::MainMenu), menu_cinematic_leave)
-            .add_systems(Update, menu_cinematic_loop.run_if(in_state(AppState::MainMenu)).after(Step::Playback));
+            .add_systems(Update, (
+                    menu_cinematic_loop.run_if(in_state(AppState::MainMenu)).after(Step::Playback),
+                    back_to_menu.run_if(not(egui_wants_any_keyboard_input)).run_if(in_state(AppState::Simulation)),
+                    )
+            );
+    }
+}
+
+fn back_to_menu(keys: Res<ButtonInput<KeyCode>>, mut nex_state: ResMut<NextState<AppState>>) {
+    if keys.pressed(KeyCode::Escape) {
+        nex_state.set(AppState::MainMenu);
     }
 }
 

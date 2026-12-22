@@ -34,6 +34,7 @@ fn draw(
     mut view: ResMut<View>,
     mut area: ResMut<ScreenArea>,
     mut plot: Local<PlotKind>,
+    mut next_state: ResMut<NextState<AppState>>
 ) -> Result {
     let ctx = contexts.ctx_mut()?;
     let mut root = Ui::new(
@@ -45,11 +46,16 @@ fn draw(
     // edit copy so simulation reruns when something changes.
     let mut edited = setup.clone();
 
+    // timeline panel
     egui::Panel::bottom("timeline")
         .resizable(true)
         .default_size(280.0)
-        .show(&mut root, |ui| timeline::show(ui, &results, &now, &mut playback, &mut view, &mut plot));
+            .show(&mut root, |ui| timeline::show(ui, &results, &now, &mut playback, &mut view, &mut plot, &mut next_state));
+
+    // left panel
     egui::Panel::left("setup").resizable(true).default_size(290.0).show(&mut root, |ui| setup::show(ui, &mut edited));
+
+    // status panel
     egui::Panel::right("status")
         .resizable(true)
         .default_size(340.0)
