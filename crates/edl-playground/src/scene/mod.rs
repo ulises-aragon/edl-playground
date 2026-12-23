@@ -9,6 +9,7 @@ mod vehicle;
 use bevy::prelude::*;
 
 use palette::palette;
+pub use planet::{get_ground_ticks, tick_spacing};
 
 pub struct ScenePlugin;
 

@@ -21,6 +21,8 @@ use crate::{AppState, Step};
 
 pub struct CameraPlugin;
 
+const ZOOM_SENSITIVITY: f64 = 0.85;
+
 impl Plugin for CameraPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(View::default())
@@ -70,6 +72,13 @@ impl View {
         (pos - self.focus).as_vec2()
     }
 
+    /// Simulation position to window coordinates.
+    pub fn to_screen(&self, pos: DVec2, area: &ScreenArea) -> Vec2 {
+        let offset = self.to_world(pos);
+        let rotated = (Rot2::radians(-self.roll()) * offset) / self.meters_per_pixel as f32;
+        Vec2::new(rotated.x, -rotated.y) + (area.min + area.size / 2.0)
+    }
+
     /// Camera roll that puts local up, at the focus, at the top of the screen [rad].
     pub fn roll(&self) -> f32 {
         (self.focus.to_angle() - std::f64::consts::FRAC_PI_2) as f32
@@ -78,6 +87,18 @@ impl View {
     /// Half the diagonal of the visible area [m].
     pub fn half_diagonal(&self, area: &ScreenArea) -> f64 {
         0.5 * self.meters_per_pixel * f64::from(area.size.length())
+    }
+
+    /// Sets current view zoom.
+    pub fn set_zoom(&mut self, zoom: f64) {
+        self.zoom = zoom.clamp(1e-3, 1e3);
+    }
+
+    /// Displaces zoom level by said delta.
+    pub fn zoom_by(&mut self, delta: f64) {
+        if delta != 0.0 {
+            self.set_zoom(self.zoom * ZOOM_SENSITIVITY.powf(delta));
+        }
     }
 }
 
@@ -118,9 +139,7 @@ fn spawn_cameras(mut commands: Commands, mut egui_settings: ResMut<EguiGlobalSet
 }
 
 fn zoom_with_wheel(scroll: Res<AccumulatedMouseScroll>, mut view: ResMut<View>) {
-    if scroll.delta.y != 0.0 {
-        view.zoom = (view.zoom * 0.85f64.powf(f64::from(scroll.delta.y))).clamp(1e-3, 1e3);
-    }
+    view.zoom_by(f64::from(scroll.delta.y));
 }
 
 /// How much to show around the vehicle at a given altitude [m of screen height].
@@ -168,4 +187,26 @@ fn apply_to_camera(
     let size = (area.size * scale).as_uvec2().min(window_size - min);
     camera.viewport =
         (size.x > 0 && size.y > 0).then(|| Viewport { physical_position: min, physical_size: size, ..default() });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn to_screen_keeps_local_up_at_the_top() {
+        let up = DVec2::new(0.6, 0.8);
+        let downrange = DVec2::new(up.y, -up.x);
+        let view = View { focus: 6.0e6 * up, meters_per_pixel: 10.0, ..default() };
+        let area = ScreenArea { min: Vec2::new(290.0, 0.0), size: Vec2::new(800.0, 600.0) };
+
+        for (pos, expected) in [
+            (view.focus, Vec2::new(690.0, 300.0)),
+            (view.focus + 1_000.0 * up, Vec2::new(690.0, 200.0)),
+            (view.focus + 1_000.0 * downrange, Vec2::new(790.0, 300.0)),
+        ] {
+            let got = view.to_screen(pos, &area);
+            assert!(got.distance(expected) < 0.01, "expected {expected}, got {got}");
+        }
+    }
 }

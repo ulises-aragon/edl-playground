@@ -35,6 +35,13 @@ const ATMOSPHERE_LAYERS: u32 = 48;
 const ATMOSPHERE_TOP: f64 = 7.0;
 const STAR_COUNT: u32 = 160;
 
+/// A mark on the ground
+pub struct Tick {
+    pub base: DVec2,
+    pub distance: f64,
+    pub major: bool,
+}
+
 #[derive(Component)]
 enum Layer {
     Ground,
@@ -54,6 +61,26 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
             NoFrustumCulling,
         ));
     }
+}
+
+/// Distance between ticks [m], None if view is too wide.
+pub fn tick_spacing(planet: &Planet, view: &View, area: &ScreenArea) -> Option<f64> {
+    let reach = view.half_diagonal(area);
+    (reach > 0.0 && reach <= 0.2 * planet.radius).then(|| 10f64.powf((reach / 4.0).log10().floor()))
+}
+
+pub fn get_ground_ticks(planet: &Planet, view: &View, area: &ScreenArea, spacing: f64) -> Vec<Tick> {
+    let reach = view.half_diagonal(area);
+    let here = planet.radius * view.focus.x.atan2(view.focus.y);
+    let first = ((here - reach) / spacing).floor() as i64;
+    let last = ((here + reach) / spacing).ceil() as i64;
+    (first..=last)
+        .map(|k| {
+            let distance = k as f64 * spacing;
+            let angle = distance / planet.radius;
+            Tick { base: planet.radius * DVec2::new(angle.sin(), angle.cos()), distance, major: k % 10 == 0 }
+        })
+        .collect()
 }
 
 /// Angular window of the planet worth drawing, as (centre, half width) [rad].
@@ -152,21 +179,10 @@ fn draw_stars(setup: Res<Setup>, now: Res<Now>, view: Res<View>, area: Res<Scree
 /// Tick marks along the ground, every power of ten metres, so speed and scale read at a glance.
 fn draw_distance_scale(setup: Res<Setup>, view: Res<View>, area: Res<ScreenArea>, mut gizmos: Gizmos) {
     let planet = setup.planet();
-    let reach = view.half_diagonal(&area);
-    if reach > 0.2 * planet.radius {
-        return;
-    }
-    let spacing = 10f64.powf((reach / 4.0).log10().floor());
-    let here = planet.radius * view.focus.x.atan2(view.focus.y);
-    let first = ((here - reach) / spacing).floor() as i64;
-    let last = ((here + reach) / spacing).ceil() as i64;
-    for k in first..=last {
-        let angle = k as f64 * spacing / planet.radius;
-        let base = planet.radius * DVec2::new(angle.sin(), angle.cos());
-        let major = k % 10 == 0;
-        let height = spacing * if major { 0.5 } else { 0.15 };
-        let tip = base * (1.0 + height / planet.radius);
-        let alpha = if major { 0.7 } else { 0.35 };
-        gizmos.line_2d(view.to_world(base), view.to_world(tip), Color::srgba(1.0, 1.0, 1.0, alpha));
+    let Some(spacing) = tick_spacing(planet, &view, &area) else { return };
+    for tick in get_ground_ticks(planet, &view, &area, spacing) {
+        let (height, alpha) = if tick.major { (0.5, 0.7) } else { (0.15, 0.35) };
+        let tip = tick.base * (1.0 + height * spacing / planet.radius);
+        gizmos.line_2d(view.to_world(tick.base), view.to_world(tip), Color::srgba(1.0, 1.0, 1.0, alpha));
     }
 }

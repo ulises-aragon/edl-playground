@@ -16,10 +16,12 @@ impl Plugin for MainMenuPlugin {
         app.add_systems(EguiPrimaryContextPass, draw_menu.run_if(in_state(AppState::MainMenu)))
             .add_systems(OnEnter(AppState::MainMenu), menu_cinematic_enter)
             .add_systems(OnExit(AppState::MainMenu), menu_cinematic_leave)
-            .add_systems(Update, (
+            .add_systems(
+                Update,
+                (
                     menu_cinematic_loop.run_if(in_state(AppState::MainMenu)).after(Step::Playback),
                     back_to_menu.run_if(not(egui_wants_any_keyboard_input)).run_if(in_state(AppState::Simulation)),
-                    )
+                ),
             );
     }
 }

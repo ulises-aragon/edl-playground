@@ -15,6 +15,9 @@ use crate::playback::{Now, Playback, SPEEDS};
 /// Plot at most this many points per series.
 const MAX_POINTS: usize = 4_000;
 
+/// Zoom delta applied by zoom buttons.
+const ZOOM_BUTTONS_DELTA: f64 = 1.0;
+
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum PlotKind {
     #[default]
@@ -96,7 +99,15 @@ impl Spec {
     }
 }
 
-pub fn show(ui: &mut Ui, results: &Results, now: &Now, playback: &mut Playback, view: &mut View, plot: &mut PlotKind, next_state: &mut NextState<AppState>) {
+pub fn show(
+    ui: &mut Ui,
+    results: &Results,
+    now: &Now,
+    playback: &mut Playback,
+    view: &mut View,
+    plot: &mut PlotKind,
+    next_state: &mut NextState<AppState>,
+) {
     controls(ui, results, playback, view, next_state);
     events(ui, results, playback);
     ui.horizontal_wrapped(|ui| {
@@ -107,7 +118,13 @@ pub fn show(ui: &mut Ui, results: &Results, now: &Now, playback: &mut Playback, 
     chart(ui, results, now, *plot);
 }
 
-fn controls(ui: &mut Ui, results: &Results, playback: &mut Playback, view: &mut View, next_state: &mut NextState<AppState>) {
+fn controls(
+    ui: &mut Ui,
+    results: &Results,
+    playback: &mut Playback,
+    view: &mut View,
+    next_state: &mut NextState<AppState>,
+) {
     let duration = results.flight.duration();
     ui.horizontal(|ui| {
         if ui.button("Exit simulation").on_hover_text("Back to menu").clicked() {
@@ -131,7 +148,13 @@ fn controls(ui: &mut Ui, results: &Results, playback: &mut Playback, view: &mut 
         ui.selectable_value(&mut view.mode, ViewMode::Follow, "Follow");
         ui.selectable_value(&mut view.mode, ViewMode::Overview, "Overview");
         if ui.button("Reset zoom").on_hover_text("Mouse wheel zooms").clicked() {
-            view.zoom = 1.0;
+            view.set_zoom(1.0);
+        }
+        if ui.button("+").on_hover_text("Increase view zoom").clicked() {
+            view.zoom_by(ZOOM_BUTTONS_DELTA);
+        }
+        if ui.button("-").on_hover_text("Decrease view zoom").clicked() {
+            view.zoom_by(-ZOOM_BUTTONS_DELTA);
         }
         ui.separator();
         ui.label(format!("{} / {}", clock(playback.time), clock(duration)));
