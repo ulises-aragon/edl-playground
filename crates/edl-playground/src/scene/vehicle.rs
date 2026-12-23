@@ -56,7 +56,12 @@ enum Part {
     Plume,
 }
 
-fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>, asset_server: Res<AssetServer>) {
+fn spawn(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+    asset_server: Res<AssetServer>,
+) {
     let mut material =
         |color: Color| materials.add(ColorMaterial { color, alpha_mode: AlphaMode2d::Blend, ..default() });
     let v = |x: f32, y: f32| Vec2::new(x, y);
@@ -69,13 +74,7 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
             0.0,
             0.1,
         ),
-        (
-            Part::Plasma, 
-            Circle::new(0.75).into(), 
-            Color::srgba(1.0, 0.6, 0.25, 0.0), 
-            -0.12, 
-            0.2
-        ),
+        (Part::Plasma, Circle::new(0.75).into(), Color::srgba(1.0, 0.6, 0.25, 0.0), -0.12, 0.2),
     ];
 
     let sprites = [
@@ -101,14 +100,10 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
         }
         for (part, path, size, anchor, z) in sprites {
             root.spawn((
-                    part,
-                    Sprite { 
-                        image: asset_server.load(path), 
-                        custom_size: Some(size), 
-                        ..default() 
-                    },
-                    anchor,
-                    Transform::from_xyz(0.0, 0.0, z),
+                part,
+                Sprite { image: asset_server.load(path), custom_size: Some(size), ..default() },
+                anchor,
+                Transform::from_xyz(0.0, 0.0, z),
             ));
         }
 
@@ -227,7 +222,9 @@ fn update_parts(
 }
 
 fn set_alpha(materials: &mut Assets<ColorMaterial>, handle: Option<&MeshMaterial2d<ColorMaterial>>, alpha: f32) {
-    if let Some(handle) = handle && let Some(mut material) = materials.get_mut(&handle.0) {
+    if let Some(handle) = handle
+        && let Some(mut material) = materials.get_mut(&handle.0)
+    {
         material.color.set_alpha(alpha);
     }
 }
