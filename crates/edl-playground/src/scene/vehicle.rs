@@ -7,11 +7,12 @@
 //! sky crane lowers it on bridles, so it is the rover that touches down.
 
 use bevy::prelude::*;
+use bevy::sprite::Anchor;
 use bevy::sprite_render::AlphaMode2d;
 use edl_core::flight::{DescentGuidance, Phase, Sample};
 
 use super::depth;
-use super::shapes::{dome, polygon};
+use super::shapes::polygon;
 use crate::Step;
 use crate::camera::View;
 use crate::mission::Setup;
@@ -55,12 +56,12 @@ enum Part {
     Plume,
 }
 
-fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>) {
+fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>, asset_server: Res<AssetServer>) {
     let mut material =
         |color: Color| materials.add(ColorMaterial { color, alpha_mode: AlphaMode2d::Blend, ..default() });
     let v = |x: f32, y: f32| Vec2::new(x, y);
 
-    let parts = [
+    let glows = [
         (
             Part::Wake,
             polygon(&[v(-0.5, -0.05), v(0.5, -0.05), v(0.0, 2.2)]),
@@ -68,31 +69,29 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
             0.0,
             0.1,
         ),
-        (Part::Plasma, Circle::new(0.75).into(), Color::srgba(1.0, 0.6, 0.25, 0.0), -0.12, 0.2),
-        (Part::Canopy, dome(1.0, 0.42, 24), Color::srgb(0.95, 0.45, 0.2), 0.0, 0.3),
         (
-            Part::Backshell,
-            polygon(&[v(-0.48, 0.0), v(0.48, 0.0), v(0.22, BACKSHELL_TOP), v(-0.22, BACKSHELL_TOP)]),
-            Color::srgb(0.86, 0.87, 0.9),
-            0.0,
-            0.5,
+            Part::Plasma, 
+            Circle::new(0.75).into(), 
+            Color::srgba(1.0, 0.6, 0.25, 0.0), 
+            -0.12, 
+            0.2
         ),
-        (
-            Part::Shield,
-            polygon(&[v(-0.5, 0.0), v(0.5, 0.0), v(0.3, -0.14), v(-0.3, -0.14)]),
-            Color::srgb(0.36, 0.22, 0.14),
-            0.0,
-            0.6,
-        ),
-        (Part::DescentStage, Rectangle::new(0.75, STAGE_HEIGHT).into(), Color::srgb(0.82, 0.68, 0.32), 0.0, 0.5),
-        (Part::Rover, Rectangle::new(0.5, ROVER_TOP).into(), Color::srgb(0.92, 0.92, 0.95), 0.0, 0.45),
     ];
+
+    let sprites = [
+        (Part::Canopy, "vehicle/canopy.png", v(1.0, 0.42), Anchor::BOTTOM_CENTER, 0.3),
+        (Part::Backshell, "vehicle/backshell.png", v(0.96, BACKSHELL_TOP), Anchor::BOTTOM_CENTER, 0.5),
+        (Part::Shield, "vehicle/shield.png", v(1.0, 0.14), Anchor::TOP_CENTER, 0.6),
+        (Part::DescentStage, "vehicle/descent_stage.png", v(0.75, STAGE_HEIGHT), Anchor::CENTER, 0.5),
+        (Part::Rover, "vehicle/rover.png", v(0.5, ROVER_TOP), Anchor::CENTER, 0.45),
+    ];
+
     // Two plumes, from engines canted out to either side of the rover.
     let plume = || polygon(&[v(-0.06, 0.0), v(0.06, 0.0), v(0.0, -1.0)]);
     let plumes = [-0.3, 0.3].map(|x| (plume(), x));
 
     commands.spawn((VehicleRoot, Transform::default(), Visibility::default())).with_children(|root| {
-        for (part, mesh, color, y, z) in parts {
+        for (part, mesh, color, y, z) in glows {
             root.spawn((
                 part,
                 Mesh2d(meshes.add(mesh)),
@@ -100,6 +99,19 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials
                 Transform::from_xyz(0.0, y, z),
             ));
         }
+        for (part, path, size, anchor, z) in sprites {
+            root.spawn((
+                    part,
+                    Sprite { 
+                        image: asset_server.load(path), 
+                        custom_size: Some(size), 
+                        ..default() 
+                    },
+                    anchor,
+                    Transform::from_xyz(0.0, 0.0, z),
+            ));
+        }
+
         for (mesh, x) in plumes {
             root.spawn((
                 Part::Plume,
@@ -167,7 +179,7 @@ fn update_parts(
     time: Res<Time>,
     now: Res<Now>,
     setup: Res<Setup>,
-    mut parts: Query<(&Part, &mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>)>,
+    mut parts: Query<(&Part, &mut Transform, &mut Visibility, Option<&MeshMaterial2d<ColorMaterial>>)>,
     mut materials: ResMut<Assets<ColorMaterial>>,
 ) {
     let s = &now.0;
@@ -214,8 +226,8 @@ fn update_parts(
     }
 }
 
-fn set_alpha(materials: &mut Assets<ColorMaterial>, handle: &MeshMaterial2d<ColorMaterial>, alpha: f32) {
-    if let Some(mut material) = materials.get_mut(&handle.0) {
+fn set_alpha(materials: &mut Assets<ColorMaterial>, handle: Option<&MeshMaterial2d<ColorMaterial>>, alpha: f32) {
+    if let Some(handle) = handle && let Some(mut material) = materials.get_mut(&handle.0) {
         material.color.set_alpha(alpha);
     }
 }

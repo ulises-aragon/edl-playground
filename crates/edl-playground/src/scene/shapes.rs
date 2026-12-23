@@ -13,17 +13,6 @@ pub fn polygon(points: &[Vec2]) -> Mesh {
         .with_inserted_indices(Indices::U32(indices))
 }
 
-/// A dome: the upper half of an ellipse with its flat side on y = 0.
-pub fn dome(width: f32, height: f32, segments: u32) -> Mesh {
-    let points: Vec<Vec2> = (0..=segments)
-        .map(|i| {
-            let a = std::f32::consts::PI * i as f32 / segments as f32;
-            Vec2::new(0.5 * width * a.cos(), height * a.sin())
-        })
-        .collect();
-    polygon(&points)
-}
-
 /// A grid of vertices, `columns` wide and `rows` tall, joined into triangles.
 /// Used for bands that follow the planet's curve.
 pub struct Band {
