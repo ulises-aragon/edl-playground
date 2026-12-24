@@ -1,22 +1,84 @@
 //! Bottom panel: playback controls, event shortcuts and telemetry plots.
 
+use crate::util::bevy_color_to_egui;
 use bevy::state::state::NextState;
-use bevy_egui::egui::{self, Color32, Ui};
+use bevy_egui::egui::{self, Button, Color32, Rect, Response, Sense, Stroke, Ui, WidgetText, lerp, pos2, vec2};
 use edl_core::flight::Sample;
 use edl_core::limits::Limits;
 use egui_plot::{HLine, Legend, Line, Plot, PlotPoints, Points, VLine};
 
 use super::format::clock;
-use crate::AppState;
 use crate::camera::{View, ViewMode};
 use crate::mission::Results;
 use crate::playback::{Now, Playback, SPEEDS};
+use crate::{AppState, scene};
 
 /// Plot at most this many points per series.
 const MAX_POINTS: usize = 4_000;
 
 /// Zoom delta applied by zoom buttons.
 const ZOOM_BUTTONS_DELTA: f64 = 1.0;
+
+/// Custom timeline slider for drawing events on it.
+struct TimelineSlider<'a> {
+    value: &'a mut f64,
+    range: std::ops::RangeInclusive<f64>,
+    events: Vec<(f32, &'a str, Color32)>,
+}
+
+impl<'a> egui::Widget for TimelineSlider<'a> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        const CIRCLE_RADIUS: f32 = 8.0;
+
+        let visuals = ui.style().visuals.widgets.inactive;
+        let default_gray = visuals.bg_fill;
+
+        let width = ui.available_width() - 20.0;
+        let desired_size = vec2(width, CIRCLE_RADIUS * 2.0);
+        let (slider_rect, slider_response) = ui.allocate_exact_size(desired_size, Sense::click_and_drag());
+        let painter = ui.ctx().layer_painter(slider_response.layer_id);
+        let slider_track = Rect::from_center_size(slider_rect.center(), vec2(width, CIRCLE_RADIUS));
+        let shrunken_slider_track = slider_track.shrink(CIRCLE_RADIUS);
+        painter.rect_filled(slider_track, 4.0, default_gray);
+
+        let center = slider_rect.center();
+
+        for (i, (t, label, color)) in self.events.iter().enumerate() {
+            let x = lerp(shrunken_slider_track.left()..=shrunken_slider_track.right(), *t);
+            let event_point_center = pos2(x, center.y);
+            let event_point_rect = Rect::from_center_size(event_point_center, vec2(CIRCLE_RADIUS, CIRCLE_RADIUS));
+            let click_response = ui.interact(event_point_rect, ui.id().with(("event_click_", i)), Sense::click());
+
+            painter.circle(event_point_center, CIRCLE_RADIUS, *color, Stroke::new(1.0, Color32::GRAY));
+
+            if click_response.on_hover_text(*label).clicked() {
+                *self.value = lerp(*self.range.start()..=*self.range.end(), *t as f64);
+            }
+        }
+
+        let t = ((*self.value - *self.range.start()) / (*self.range.end() - *self.range.start())) as f32;
+        let handle_x = lerp(shrunken_slider_track.left()..=shrunken_slider_track.right(), t);
+        let handle_pos = pos2(handle_x, center.y);
+        let handle_stroke =
+            if slider_response.hovered() { Stroke::new(1.5, Color32::WHITE) } else { Stroke::new(1.0, Color32::GRAY) };
+        painter.circle(handle_pos, 8.0, default_gray, handle_stroke);
+
+        if slider_response.dragged() || slider_response.clicked() {
+            let mouse_pos = ui.input(|i| {
+                if let Some(hover_pos) = i.pointer.hover_pos() {
+                    return hover_pos;
+                };
+                handle_pos
+            });
+
+            let mouse_clamped = mouse_pos.x.clamp(shrunken_slider_track.left(), shrunken_slider_track.right());
+            let t = ((mouse_clamped - shrunken_slider_track.left()) / shrunken_slider_track.width()).clamp(0.0, 1.0);
+            *self.value = lerp(*self.range.start()..=*self.range.end(), t as f64);
+        }
+
+        slider_response
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum PlotKind {
@@ -159,15 +221,28 @@ fn controls(
         ui.separator();
         ui.label(format!("{} / {}", clock(playback.time), clock(duration)));
     });
+
     ui.spacing_mut().slider_width = ui.available_width() - 20.0;
-    ui.add(egui::Slider::new(&mut playback.time, 0.0..=duration).show_value(false));
+    ui.add(TimelineSlider {
+        value: &mut playback.time,
+        range: 0.0..=duration,
+        events: results
+            .flight
+            .events
+            .iter()
+            .map(|e| ((e.time / duration) as f32, e.kind.label(), bevy_color_to_egui(scene::event_color(e.kind))))
+            .collect(),
+    });
 }
 
 fn events(ui: &mut Ui, results: &Results, playback: &mut Playback) {
     ui.horizontal_wrapped(|ui| {
         for event in &results.flight.events {
             let text = format!("{} {}", event.kind.label(), clock(event.time));
-            if ui.small_button(text).on_hover_text("Jump a few seconds before this").clicked() {
+            let button = Button::new(WidgetText::from(text).color(Color32::DARK_GRAY))
+                .small()
+                .fill(bevy_color_to_egui(scene::event_color(event.kind)));
+            if ui.add(button).on_hover_text("Jump a few seconds before this").clicked() {
                 playback.time = (event.time - 3.0).max(0.0);
                 playback.playing = true;
             }

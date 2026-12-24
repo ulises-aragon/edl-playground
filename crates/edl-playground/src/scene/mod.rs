@@ -10,6 +10,7 @@ use bevy::prelude::*;
 
 use palette::palette;
 pub use planet::{get_ground_ticks, tick_spacing};
+pub use trail::event_color;
 
 pub struct ScenePlugin;
 

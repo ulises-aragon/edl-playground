@@ -13,6 +13,7 @@ mod scene;
 #[cfg(not(target_arch = "wasm32"))]
 mod screenshot;
 mod ui;
+mod util;
 
 use bevy::prelude::*;
 use bevy_egui::EguiPlugin;
