@@ -7,7 +7,7 @@
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::{CameraOutputMode, ScalingMode, Viewport};
-use bevy::input::mouse::AccumulatedMouseScroll;
+use bevy::input::mouse::{AccumulatedMouseScroll};
 use bevy::prelude::*;
 use bevy::render::render_resource::BlendState;
 use bevy::window::PrimaryWindow;
@@ -21,6 +21,7 @@ use crate::{AppState, Step};
 
 pub struct CameraPlugin;
 
+const PANNING_SPEED: f64 = 1.0;
 const ZOOM_SENSITIVITY: f64 = 0.85;
 
 impl Plugin for CameraPlugin {
@@ -32,6 +33,7 @@ impl Plugin for CameraPlugin {
             .add_systems(
                 Update,
                 (
+                    pan_camera.run_if(not(egui_wants_any_pointer_input)).run_if(in_state(AppState::Simulation)),
                     zoom_with_wheel.run_if(not(egui_wants_any_pointer_input)).run_if(in_state(AppState::Simulation)),
                     frame_view,
                     apply_to_camera,
@@ -53,16 +55,27 @@ pub enum ViewMode {
 #[derive(Resource)]
 pub struct View {
     pub mode: ViewMode,
+    last_mode: ViewMode,
     /// The user's zoom on top of the automatic framing (mouse wheel).
     pub zoom: f64,
     /// Simulation point at the centre of the screen.
     pub focus: DVec2,
     pub meters_per_pixel: f64,
+    pub follow_offset: DVec2,
+    pub overview_offset: DVec2,
 }
 
 impl Default for View {
     fn default() -> Self {
-        Self { mode: ViewMode::Follow, zoom: 1.0, focus: DVec2::ZERO, meters_per_pixel: 1_000.0 }
+        Self {
+            mode: ViewMode::Follow,
+            last_mode: ViewMode::Follow,
+            zoom: 1.0,
+            focus: DVec2::ZERO,
+            meters_per_pixel: 1_000.0,
+            follow_offset: DVec2::ZERO,
+            overview_offset: DVec2::ZERO,
+        }
     }
 }
 
@@ -99,6 +112,20 @@ impl View {
         if delta != 0.0 {
             self.set_zoom(self.zoom * ZOOM_SENSITIVITY.powf(delta));
         }
+    }
+
+    // Resets camera offset.
+    pub fn reset_offset(&mut self) {
+        self.follow_offset = DVec2::ZERO;
+        self.overview_offset = DVec2::ZERO;
+    }
+
+    /// Displaces camera offset by said delta.
+    pub fn pan(&mut self, delta: Vec2) {
+        let moved = DVec2::new(-f64::from(delta.x) * PANNING_SPEED, f64::from(delta.y) * PANNING_SPEED);
+        self.follow_offset += moved;
+        let roll = DVec2::from_angle(f64::from(self.roll()));
+        self.overview_offset += roll.rotate(moved) * self.meters_per_pixel;
     }
 }
 
@@ -138,6 +165,22 @@ fn spawn_cameras(mut commands: Commands, mut egui_settings: ResMut<EguiGlobalSet
     ));
 }
 
+fn pan_camera(
+    mouse_buttons: Res<ButtonInput<MouseButton>>,
+    mut mouse_motion: MessageReader<CursorMoved>,
+    mut view: ResMut<View>,
+) {
+    if !mouse_buttons.pressed(MouseButton::Left) {
+        mouse_motion.clear();
+    } else {
+        for event in mouse_motion.read() {
+            if let Some(delta) = event.delta {
+                view.pan(delta);
+            }
+        }
+    }
+}
+
 fn zoom_with_wheel(scroll: Res<AccumulatedMouseScroll>, mut view: ResMut<View>) {
     view.zoom_by(f64::from(scroll.delta.y));
 }
@@ -148,9 +191,17 @@ fn follow_span(altitude: f64) -> f64 {
 }
 
 fn frame_view(time: Res<Time>, now: Res<Now>, results: Res<Results>, area: Res<ScreenArea>, mut view: ResMut<View>) {
+    if view.last_mode != view.mode {
+        view.reset_offset();
+    }
+
     let screen = area.size.as_dvec2().max(DVec2::splat(1.0));
     let (focus, meters_per_pixel) = match view.mode {
-        ViewMode::Follow => (now.pos, follow_span(now.altitude) / screen.y),
+        ViewMode::Follow => {
+            let roll = DVec2::from_angle(now.pos.to_angle() - std::f64::consts::FRAC_PI_2);
+            let focus = now.pos + roll.rotate(view.follow_offset) * view.meters_per_pixel;
+            (focus, follow_span(now.altitude) / screen.y)
+        }
         ViewMode::Overview => {
             let (lo, hi) = results
                 .flight
@@ -158,7 +209,7 @@ fn frame_view(time: Res<Time>, now: Res<Now>, results: Res<Results>, area: Res<S
                 .iter()
                 .fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(lo, hi), s| (lo.min(s.pos), hi.max(s.pos)));
             let size = (hi - lo) * 1.2;
-            ((lo + hi) / 2.0, (size / screen).max_element().max(0.05))
+            (((lo + hi) / 2.0) + view.overview_offset, (size / screen).max_element().max(0.05))
         }
     };
     let target = meters_per_pixel * view.zoom;
@@ -167,6 +218,7 @@ fn frame_view(time: Res<Time>, now: Res<Now>, results: Res<Results>, area: Res<S
     let ease = 1.0 - (-6.0 * time.delta_secs_f64()).exp();
     view.meters_per_pixel = (view.meters_per_pixel.ln() + (target.ln() - view.meters_per_pixel.ln()) * ease).exp();
     view.focus = focus;
+    view.last_mode = view.mode;
 }
 
 fn apply_to_camera(

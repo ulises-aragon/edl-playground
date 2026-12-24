@@ -13,6 +13,9 @@ use crate::mission::Results;
 use crate::playback::{Now, Playback, SPEEDS};
 use crate::{AppState, scene};
 
+/// How much event jumps anticipate the actual event. (timeline points, event buttons)
+const EVENT_ANTICIPATION: f64 = 3.0;
+
 /// Plot at most this many points per series.
 const MAX_POINTS: usize = 4_000;
 
@@ -46,7 +49,7 @@ impl<'a> egui::Widget for TimelineSlider<'a> {
         for (i, (t, label, color)) in self.events.iter().enumerate() {
             let x = lerp(shrunken_slider_track.left()..=shrunken_slider_track.right(), *t);
             let event_point_center = pos2(x, center.y);
-            let event_point_rect = Rect::from_center_size(event_point_center, vec2(CIRCLE_RADIUS, CIRCLE_RADIUS));
+            let event_point_rect = Rect::from_center_size(event_point_center, vec2(CIRCLE_RADIUS*2.0, CIRCLE_RADIUS*2.0));
             let click_response = ui.interact(event_point_rect, ui.id().with(("event_click_", i)), Sense::click());
 
             painter.circle(event_point_center, CIRCLE_RADIUS, *color, Stroke::new(1.0, Color32::GRAY));
@@ -209,7 +212,8 @@ fn controls(
         ui.separator();
         ui.selectable_value(&mut view.mode, ViewMode::Follow, "Follow");
         ui.selectable_value(&mut view.mode, ViewMode::Overview, "Overview");
-        if ui.button("Reset zoom").on_hover_text("Mouse wheel zooms").clicked() {
+        if ui.button("Reset camera").on_hover_text("Mouse wheel zooms").clicked() {
+            view.reset_offset();
             view.set_zoom(1.0);
         }
         if ui.button("+").on_hover_text("Increase view zoom").clicked() {
@@ -230,7 +234,7 @@ fn controls(
             .flight
             .events
             .iter()
-            .map(|e| ((e.time / duration) as f32, e.kind.label(), bevy_color_to_egui(scene::event_color(e.kind))))
+            .map(|e| (((e.time - EVENT_ANTICIPATION).max(0.0) / duration) as f32, e.kind.label(), bevy_color_to_egui(scene::event_color(e.kind))))
             .collect(),
     });
 }
@@ -243,7 +247,7 @@ fn events(ui: &mut Ui, results: &Results, playback: &mut Playback) {
                 .small()
                 .fill(bevy_color_to_egui(scene::event_color(event.kind)));
             if ui.add(button).on_hover_text("Jump a few seconds before this").clicked() {
-                playback.time = (event.time - 3.0).max(0.0);
+                playback.time = (event.time - EVENT_ANTICIPATION).max(0.0);
                 playback.playing = true;
             }
         }

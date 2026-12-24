@@ -90,6 +90,7 @@ fn menu_cinematic_loop(results: Res<Results>, mut playback: ResMut<Playback>) {
 }
 
 fn menu_cinematic_enter(mut view: ResMut<View>, mut playback: ResMut<Playback>) {
+    view.reset_offset();
     view.mode = ViewMode::Overview;
     playback.time = 0.0;
     playback.playing = true;

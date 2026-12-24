@@ -230,7 +230,7 @@ fn set_alpha(materials: &mut Assets<ColorMaterial>, handle: Option<&MeshMaterial
 }
 
 /// Parachute risers and sky-crane bridles: thin lines are easier as gizmos than meshes.
-fn draw_lines(now: Res<Now>, setup: Res<Setup>, root: Single<&GlobalTransform, With<VehicleRoot>>, mut gizmos: Gizmos) {
+fn draw_lines(now: Res<Now>, setup: Res<Setup>, root: Single<&Transform, With<VehicleRoot>>, mut gizmos: Gizmos) {
     let s = &now.0;
     let to_world = |p: Vec2| root.transform_point(p.extend(0.0)).truncate();
     let line_color = Color::srgba(0.95, 0.95, 0.95, 0.7);
